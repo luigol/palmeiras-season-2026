@@ -2,13 +2,15 @@
 // Como a soma é feita aqui, jogo a jogo, "Todos" junta os campeonatos, o que a página da ESPN não faz.
 // O jogo ao vivo fica de fora: os números ainda vão mudar.
 
-// Colunas possíveis. v lê o valor do jogador já somado; porComp marca as que mostram a divisão por campeonato.
+// Colunas possíveis. v lê o valor do jogador já somado; porComp (números da ESPN somados) marca as que
+// mostram a divisão por campeonato.
 const COLUNAS_JOG = {
   j:   { rot: 'J',   nome: 'Jogos', v: a => a.j },
   tit: { rot: 'TIT', nome: 'Jogos como titular', v: a => a.tit },
   g:   { rot: 'G',   nome: 'Gols', v: a => a.st.totalGoals || 0, porComp: 'totalGoals' },
   a:   { rot: 'A',   nome: 'Assistências', v: a => a.st.goalAssists || 0, porComp: 'goalAssists' },
-  ga:  { rot: 'G+A', nome: 'Gols + assistências', v: a => (a.st.totalGoals || 0) + (a.st.goalAssists || 0) },
+  ga:  { rot: 'G+A', nome: 'Participação em gols (gols + assistências)', v: a => (a.st.totalGoals || 0) + (a.st.goalAssists || 0),
+         porComp: ['totalGoals', 'goalAssists'] },
   fin: { rot: 'FIN', nome: 'Finalizações', v: a => a.st.totalShots || 0 },
   ng:  { rot: 'NG',  nome: 'Finalizações no gol', v: a => a.st.shotsOnTarget || 0 },
   ca:  { rot: 'CA',  nome: 'Cartões amarelos', v: a => a.st.yellowCards || 0, porComp: 'yellowCards' },
@@ -18,11 +20,13 @@ const COLUNAS_JOG = {
 };
 
 // Cada visão é uma ou mais tabelas. chaves: ordem e critério de empate na posição (todas iguais = mesma posição).
-// filtro: quem entra; ordenavel: o cabeçalho troca a coluna de ordenação.
+// filtro: quem entra; ordenavel: o cabeçalho troca a coluna de ordenação; largo: ocupa a linha inteira da grade.
 const VISOES_JOG = {
   gols: [
     { titulo: 'Artilharia', colunas: ['j', 'g'], chaves: ['g'], filtro: a => a.st.totalGoals > 0, vazio: 'Nenhum gol nesta seleção.' },
     { titulo: 'Assistências', colunas: ['j', 'a'], chaves: ['a'], filtro: a => a.st.goalAssists > 0, vazio: 'Nenhuma assistência nesta seleção.' },
+    { titulo: 'Participação em gols', colunas: ['j', 'g', 'a', 'ga'], chaves: ['ga'], largo: true,
+      filtro: a => a.st.totalGoals > 0 || a.st.goalAssists > 0, vazio: 'Nenhuma participação em gol nesta seleção.' },
   ],
   cartoes: [
     { titulo: 'Cartões', colunas: ['j', 'ca', 'cv', 'fc'], chaves: ['ca', 'cv'], ordenavel: true,
@@ -58,15 +62,18 @@ function agregarJogadores(jogos) {
   return { jogadores: [...mapa.values()], semEscalacao };
 }
 
-// Ex.: "Brasileirão 6 · Libertadores 3 · Copa do Brasil 1", na ordem da lateral
-function divisaoPorComp(a, stat) {
+// Ex.: "Brasileirão 6 · Libertadores 3 · Copa do Brasil 1", na ordem da lateral.
+// stats: um nome da ESPN ou uma lista deles, somados (G+A).
+function divisaoPorComp(a, stats) {
+  const nomes = [].concat(stats);
+  const valor = l => nomes.reduce((t, n) => t + (a.porComp[l][n] || 0), 0);
   const ligas = Object.keys(a.porComp).sort((x, y) => {
     const o = Object.keys(COMPETICOES);
     return (o.indexOf(x) + 1 || 99) - (o.indexOf(y) + 1 || 99);
   });
   const partes = ligas
-    .filter(l => a.porComp[l][stat])
-    .map(l => `${competicao({ liga: l, ligaNome: estado.jogos.find(j => j.liga === l)?.ligaNome })} ${a.porComp[l][stat]}`);
+    .filter(l => valor(l))
+    .map(l => `${competicao({ liga: l, ligaNome: estado.jogos.find(j => j.liga === l)?.ligaNome })} ${valor(l)}`);
   return partes.join(' · ');
 }
 
@@ -90,7 +97,7 @@ function criarRanking(def, chaveVisao, jogadores) {
   const todos = estado.campeonato === 'todos';
 
   const cartao = document.createElement('section');
-  cartao.className = 'cartao ranking';
+  cartao.className = 'cartao ranking' + (def.largo ? ' largo' : '');
   const h = document.createElement('h3');
   h.textContent = def.titulo;
   cartao.append(h);
