@@ -175,6 +175,33 @@
 
   .rodape { margin: 20px 0 0; font-size: 12px; color: var(--muted); }
 
+  /* ---------- Abas ---------- */
+  .abas { margin-top: 4px; }
+  .abas button { padding: 6px 18px; font-size: 14px; }
+  body[data-aba="jogadores"] .so-time, body:not([data-aba="jogadores"]) .so-jogadores { display: none !important; }
+
+  /* ---------- Jogadores ---------- */
+  .rankings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+  .rankings.unico { grid-template-columns: minmax(0, 1fr); }
+  .ranking { padding: 14px 0 4px; overflow-x: auto; }
+  .ranking h3 { margin: 0 0 8px; padding: 0 16px; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+  .ranking table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .ranking th, .ranking td { padding: 7px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; text-align: right; }
+  .ranking th:first-child, .ranking td:first-child { width: 1%; padding-left: 16px; color: var(--muted); text-align: left; }
+  .ranking th:nth-child(2), .ranking td:nth-child(2) { width: 100%; text-align: left; color: var(--ink); }
+  .ranking th:last-child, .ranking td:last-child { padding-right: 16px; }
+  .ranking th { font-size: 12px; font-weight: 500; color: var(--muted); }
+  .ranking td { color: var(--ink2); }
+  .ranking td.chave { color: var(--ink); font-weight: 600; }
+  .ranking td[title] { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; cursor: help; }
+  .ranking tr:last-child td { border-bottom: 0; }
+  .ranking th button {
+    padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer;
+  }
+  .ranking th button:hover, .ranking th[aria-sort] { color: var(--ink); }
+  .ranking .sem { padding: 8px 16px 12px; color: var(--muted); font-size: 13px; }
+  .jogadores-vazio { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px 16px; color: var(--muted); font-size: 13px; text-align: center; }
+
   @media (max-width: 860px) {
     .app { padding: 0 16px 32px; }
     #atualizado { display: none; }
@@ -190,6 +217,7 @@
     .kpi .val { font-size: 22px; }
     .cartao { padding: 14px 14px 8px; }
     .area { height: 300px; }
+    .rankings { grid-template-columns: minmax(0, 1fr); }
   }
   @media (prefers-reduced-motion: reduce) {
     * { animation: none !important; transition: none !important; }
@@ -207,17 +235,22 @@
     </div>
   </header>
 
+  <div class="segmentado abas" role="group" aria-label="Seção" data-campo="aba">
+    <button type="button" data-valor="time">Time</button>
+    <button type="button" data-valor="jogadores">Jogadores</button>
+  </div>
+
   <main class="grade">
     <nav class="lateral" aria-label="Filtros">
       <section class="secao">
         <h2>Campeonatos</h2>
         <div class="lista" id="campeonatos"></div>
       </section>
-      <section class="secao">
+      <section class="secao so-time">
         <h2>Estatísticas</h2>
         <div class="lista" id="estatisticas"></div>
       </section>
-      <section class="secao">
+      <section class="secao so-time">
         <h2>Minhas métricas</h2>
         <div class="lista" id="minhas"></div>
       </section>
@@ -230,7 +263,12 @@
           <p id="subtitulo"></p>
         </div>
         <div class="controles">
-          <div class="segmentado" role="group" aria-label="De quem são os números" data-campo="lado">
+          <div class="segmentado so-jogadores" role="group" aria-label="O que mostrar" data-campo="visao">
+            <button type="button" data-valor="gols">Gols</button>
+            <button type="button" data-valor="cartoes">Cartões</button>
+            <button type="button" data-valor="rendimento">Rendimento</button>
+          </div>
+          <div class="segmentado so-time" role="group" aria-label="De quem são os números" data-campo="lado">
             <button type="button" data-valor="pal">Palmeiras</button>
             <button type="button" data-valor="adv">Adversários</button>
           </div>
@@ -243,9 +281,11 @@
       </div>
       <p class="descricao" id="descricao" hidden></p>
 
-      <div class="kpis" id="kpis"></div>
+      <div class="kpis so-time" id="kpis"></div>
 
-      <section class="cartao">
+      <div class="so-jogadores" id="jogadores"></div>
+
+      <section class="cartao so-time">
         <div class="cartao-topo">
           <div class="legenda" id="legenda"></div>
           <button class="botao-texto" id="ver-tabela" type="button" aria-pressed="false"></button>
@@ -256,7 +296,7 @@
         </div>
       </section>
 
-      <section class="cartao tabela" id="tabela" hidden></section>
+      <section class="cartao tabela so-time" id="tabela" hidden></section>
 
       <p class="rodape">Dados da API pública (não documentada) da ESPN. Jogos encerrados ficam guardados neste navegador; durante uma partida, o placar e as estatísticas são atualizados a cada 30 segundos.</p>
     </div>
@@ -266,6 +306,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="js/espn.js"></script>
 <script src="js/estatisticas.js"></script>
+<script src="js/jogadores.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
