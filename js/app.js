@@ -1,4 +1,5 @@
 // Interface: filtros à esquerda (campeonatos e estatísticas), indicadores e gráfico por jogo à direita.
+// A aba Jogadores (jogadores.js) usa os mesmos jogos e filtros de campeonato e mando.
 
 const PREFS = 'palmeiras:prefs';
 const TEMA = 'palmeiras:tema';
@@ -8,6 +9,8 @@ const MOVIMENTO = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 const estado = {
+  aba: 'time',      // 'time' | 'jogadores'
+  visao: 'gols',    // aba Jogadores: 'gols' | 'cartoes' | 'rendimento'
   campeonato: 'todos',
   estatistica: 'finalizacoes',
   lado: 'pal',
@@ -33,14 +36,16 @@ const $ = id => document.getElementById(id);
 
 function salvarPrefs() {
   try {
-    const { campeonato, estatistica, lado, mando, tabela } = estado;
-    localStorage.setItem(PREFS, JSON.stringify({ campeonato, estatistica, lado, mando, tabela }));
+    const { aba, visao, campeonato, estatistica, lado, mando, tabela } = estado;
+    localStorage.setItem(PREFS, JSON.stringify({ aba, visao, campeonato, estatistica, lado, mando, tabela }));
   } catch (e) {}
 }
 
 function lerPrefs() {
   try {
     const p = JSON.parse(localStorage.getItem(PREFS)) || {};
+    if (p.aba === 'time' || p.aba === 'jogadores') estado.aba = p.aba;
+    if (VISOES_JOG[p.visao]) estado.visao = p.visao;
     if (typeof p.campeonato === 'string') estado.campeonato = p.campeonato;
     if (EST[p.estatistica]) estado.estatistica = p.estatistica;
     if (p.lado === 'pal' || p.lado === 'adv') estado.lado = p.lado;
@@ -177,6 +182,8 @@ function escolher(campo, valor) {
   estado[campo] = valor;
   salvarPrefs();
   renderizarTudo();
+  // o gráfico ficou escondido na aba Jogadores; ajusta ao tamanho atual
+  if (campo === 'aba' && valor === 'time') grafico?.resize();
 }
 
 // ---------- Lateral ----------
@@ -221,18 +228,20 @@ function renderizarCabecalho() {
   const est = EST[estado.estatistica];
   const js = jogosVisiveis();
   const camp = campeonatos().find(c => c.id === estado.campeonato);
+  const jogadores = estado.aba === 'jogadores';
   const sub = [
-    estado.lado === 'pal' ? 'Palmeiras' : 'Adversários',
+    ...(jogadores ? [] : [estado.lado === 'pal' ? 'Palmeiras' : 'Adversários']),
     estado.campeonato === 'todos' ? 'Todos os campeonatos' : camp?.nome || estado.campeonato,
   ];
   if (estado.mando !== 'todos') sub.push(estado.mando === 'casa' ? 'Em casa' : 'Fora de casa');
   if (estado.progresso && !estado.jogos.length) sub.push('carregando…');
   else sub.push(`${js.length} ${js.length === 1 ? 'jogo' : 'jogos'}`);
   if (vivoVisivel()) sub.push('1 ao vivo');
-  $('titulo').textContent = est.nome;
+  const descricao = jogadores ? descricaoJogadores() : est.descricao || '';
+  $('titulo').textContent = jogadores ? 'Jogadores' : est.nome;
   $('subtitulo').textContent = sub.join(' · ');
-  $('descricao').textContent = est.descricao || '';
-  $('descricao').hidden = !est.descricao;
+  $('descricao').textContent = descricao;
+  $('descricao').hidden = !descricao;
   for (const grupo of document.querySelectorAll('.segmentado')) {
     for (const b of grupo.querySelectorAll('button')) {
       b.setAttribute('aria-pressed', String(b.dataset.valor === estado[grupo.dataset.campo]));
@@ -614,6 +623,7 @@ function alternarTema() {
 // ---------- Geral ----------
 
 function renderizarTudo() {
+  document.body.dataset.aba = estado.aba;
   sincronizarBotoes($('campeonatos'), campeonatos(), estado.campeonato, id => escolher('campeonato', id));
   sincronizarBotoes($('estatisticas'), itensEstatisticas('padrao'), estado.estatistica, id => escolher('estatistica', id));
   sincronizarBotoes($('minhas'), itensEstatisticas('minhas'), estado.estatistica, id => escolher('estatistica', id));
@@ -622,6 +632,7 @@ function renderizarTudo() {
   atualizarGrafico();
   renderizarVazio();
   renderizarTabela();
+  renderizarJogadores();
   renderizarStatus();
 }
 
@@ -633,6 +644,7 @@ async function carregar() {
     estado.jogos = await carregarTemporada(TEMPORADA, (feitos, total) => {
       estado.progresso = { feitos, total };
       renderizarVazio();
+      renderizarJogadores();
     });
     estado.atualizado = Date.now();
     if (!campeonatos().some(c => c.id === estado.campeonato)) estado.campeonato = 'todos';

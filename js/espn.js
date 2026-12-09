@@ -4,8 +4,16 @@
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 const TIME_ID = '2029'; // Palmeiras na ESPN
 const TEMPORADA = new Date().getFullYear();
-const CACHE_JOGO = 'palmeiras:jogo:v1:';
+// v2: o jogo passou a guardar os jogadores; os v1 não têm e são apagados na carga
+const CACHE_JOGO = 'palmeiras:jogo:v2:';
+const CACHE_ANTIGOS = ['palmeiras:jogo:v1:'];
 const PARALELO = 6;
+
+// Números por jogador que a ESPN manda em rosters[].roster[].stats (valores do jogo, não da temporada)
+const STATS_JOGADOR = [
+  'appearances', 'subIns', 'totalGoals', 'goalAssists', 'totalShots', 'shotsOnTarget',
+  'yellowCards', 'redCards', 'foulsCommitted', 'foulsSuffered', 'ownGoals', 'saves', 'goalsConceded',
+];
 
 // Ordem em que aparecem na lateral; ligas fora da lista usam o nome da ESPN
 const COMPETICOES = {
@@ -49,6 +57,26 @@ function faseDe(evento) {
   return FASES[(evento?.seasonType?.name || '').trim()] || '';
 }
 
+// Quem do Palmeiras entrou em campo, com os números do jogo. Guarda só os valores diferentes de zero.
+// null quando a ESPN não tem a escalação do jogo (diferente de [] = ninguém).
+function extrairJogadores(resumo) {
+  const elenco = (resumo.rosters || []).find(r => r.team?.id === TIME_ID)?.roster;
+  if (!elenco?.length) return null;
+  const jogadores = [];
+  for (const p of elenco) {
+    if (!p.athlete?.id) continue;
+    const st = {};
+    for (const s of p.stats || []) {
+      const v = numero(s.value);
+      if (v && STATS_JOGADOR.includes(s.name)) st[s.name] = v;
+    }
+    // reserva que não entrou vem na lista com appearances 0
+    if (!p.starter && !p.subbedIn && !st.appearances) continue;
+    jogadores.push({ id: p.athlete.id, nome: p.athlete.displayName || p.athlete.fullName, titular: !!p.starter, st });
+  }
+  return jogadores;
+}
+
 // Resumo da ESPN -> jogo no formato da página
 function extrairJogo(resumo, fase = '') {
   const h = resumo.header;
@@ -75,6 +103,7 @@ function extrairJogo(resumo, fase = '') {
     completo: !!tipo.completed, // 'post' sem completo = adiado ou cancelado
     detalhe: tipo.shortDetail || '',
     stats,
+    jogadores: extrairJogadores(resumo),
   };
 }
 
@@ -95,6 +124,15 @@ function gravarJogo(jogo) {
   } catch (e) {}
 }
 
+function limparCacheAntigo() {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (CACHE_ANTIGOS.some(p => k?.startsWith(p))) localStorage.removeItem(k);
+    }
+  } catch (e) {}
+}
+
 // ---------- Carga ----------
 
 async function emParalelo(tarefas, n) {
@@ -111,6 +149,7 @@ function resumoJogo(liga, id, fase) {
 
 // Todos os jogos encerrados da temporada, de todas as competições, em ordem cronológica
 async function carregarTemporada(temporada, aoProgredir) {
+  limparCacheAntigo();
   const agenda = await buscar(`${ESPN}/all/teams/${TIME_ID}/schedule?season=${temporada}`);
   const eventos = (agenda.events || [])
     .filter(e => e.competitions?.[0]?.status?.type?.completed)
